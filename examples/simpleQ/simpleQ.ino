@@ -21,9 +21,36 @@ void setup(void)
     writeJsonToSD();
     Serial.printf("done\n");
 
+	myRingQueue<int> test(5);
+
+	int i= 69;
+	int j;
+
+	bool bPass = true;
+	
+	while (bPass)
+	{
+		bPass = test.addItem(++i);
+	}
+
+	float avg;
+	test.getAverage(avg);
+	Serial.printf("avg= %f\n", avg);
+	
+	Serial.println("start reading");
+
+	// remove just 3 items.
+	bPass = true;
+	for(j = 1; test.removeItem(i) && j< 3; j++) {};
+
+	// add 10 items, but we only have 3 spaces open
+	for(j = 1; test.addItem(j) && j< 10; j++) {};
+	
+	Serial.println("i'm done");
+	
 }
 
 void loop(void)
 {
-    delay(-1);
+    while(true) delay(1000);
 }
