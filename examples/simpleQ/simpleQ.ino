@@ -33,6 +33,16 @@ void setup(void)
 		bPass = test.addItem(++i);
 	}
 
+	int k;
+	test.peek(k);    // what is first item we put in?
+	std::cerr << "found " << k << std::endl;
+	delay(4000);
+	
+	assert(k == 70);
+	
+	assert(test.bIsFull() == 1);
+	Serial.printf("num items in Q = %d\n", test.numItemsInQ());
+
 	float avg;
 	test.getAverage(avg);
 	Serial.printf("avg= %f\n", avg);
@@ -43,8 +53,18 @@ void setup(void)
 	bPass = true;
 	for(j = 1; test.removeItem(i) && j< 3; j++) {};
 
+	assert(test.bIsFull() == false);
+	assert(test.bIsEmpty() == false);
+	Serial.printf("num items in Q = %d\n", test.numItemsInQ());
+
 	// add 10 items, but we only have 3 spaces open
+	// only 3 items should be seen as added then.
+	
 	for(j = 1; test.addItem(j) && j< 10; j++) {};
+
+	assert(test.bIsFull() == true);
+	assert(test.bIsEmpty() == false);
+	Serial.printf("num items in Q = %d\n", test.numItemsInQ());
 	
 	Serial.println("i'm done");
 	

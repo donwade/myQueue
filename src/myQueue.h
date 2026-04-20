@@ -8,7 +8,42 @@
 #ifndef __SIMPLEQ
 #define __SIMPLEQ
 
+//---------------------------------------------------------------------------
+
+#define USE_INLINE
+#ifdef USE_INLINE
+    #define INLINE inline
+#else
+    #define INLINE
+#endif
+
+extern portMUX_TYPE myMux;
+
 #define LINE Serial.printf("%s:%d\n", __FUNCTION__, __LINE__);delay(100);
+
+#define NO_IRQs 1
+
+
+//	TIP https://esp32.com/viewtopic.php?t=5644#:~:text=Re:%20How%20to%20know%20if%20inside%20interrupt%20?&text=Yes%2C%20there's%20a%20FreeRTOS%20function%20called%20xPortInIsrContext(),the%20calling%20CPU%20is%20inside%20an%20ISR.
+INLINE void LOCK()
+{
+    if(!NO_IRQs) xPortInIsrContext() ? portENTER_CRITICAL_ISR(&myMux): portENTER_CRITICAL(&myMux);
+}
+
+INLINE void UNLOCK()
+{
+    if (!NO_IRQs) xPortInIsrContext() ? portEXIT_CRITICAL_ISR(&myMux) : portEXIT_CRITICAL(&myMux);
+}
+
+#if NO_IRQs
+    #define RETURN return
+#else
+#define RETURN(...)     \
+    UNLOCK();           \       
+    return __VA_ARGS__; 
+#endif
+
+//---------------------------------------------------------------------------
 
 template <typename T>
 class myRingQueue
@@ -31,10 +66,11 @@ class myRingQueue
         
         bool addItem(T &val)
         {
+            LOCK();
             if (iCount == numElems )
             {
-                 std::cerr << "Q-FULL write = " << write << " read = " << read << std::endl;
-                 return false;   // cannot overstrike data waiting to be iRead.
+                 if (NO_IRQs) std::cerr << "Q-FULL write = " << write << " read = " << read << std::endl;
+                 RETURN (false);   // cannot overstrike data waiting to be iRead.
             }
 
 
@@ -43,48 +79,69 @@ class myRingQueue
             // internal.at(99) = 333;  // test for bad index
              internal[iWrite] = val;
 
-            std::cerr << "addItem [" << iWrite << "] = " << val << std::endl;
+            if (NO_IRQs) std::cerr << "addItem [" << iWrite << "] = " << val << std::endl;
  
             iWrite++;
             if (iWrite == numElems) iWrite = 0;
 
             iCount++;
 
-            return true;
+            RETURN (true);
         }; 
 
-        uint16_t freeItems(void)
+        uint16_t numItemsAvail(void)
         {
             return (numElems - iCount);
         }
 
-        uint16_t busyItems(void)
+        uint16_t numItemsInQ(void)
         {
             return (iCount);
         }
+
+        inline bool bIsEmpty()
+        {   
+            return !iCount;
+        }     
+
+        inline bool bIsFull()
+        {
+            return (iCount == numElems);
+        } 
          
+
+        inline bool peek(T &item)
+        {
+            LOCK();
+            if (!iCount) RETURN(false);
+            item = internal[iRead];
+            RETURN(true);
+        }
+
         bool removeItem(T &value)
         {
+            LOCK();
             if (!iCount)
             {
-                std::cerr << "remove ... nothing to read=write (" << read << ")" << std::endl;
-                return false;
+                if (NO_IRQs)  std::cerr << "remove ... nothing to read=write (" << read << ")" << std::endl;
+                RETURN(false);
             }
 
             value = internal[iRead];
 
-            std::cerr << "removeItem [" << iRead << "] = " << value << std::endl;
+            if (NO_IRQs) std::cerr << "removeItem [" << iRead << "] = " << value << std::endl;
      
             iRead  = (iRead + 1) % numElems;
             iCount--;
             
-            return true;
+            RETURN(true);
         }; 
 
         bool  getAverage(float &result)
         {
+            LOCK();
             result = 1234.678;
-            if (!iCount) return false;  // nothing in Q
+            if (!iCount) RETURN(false);  // nothing in Q
             uint16_t xRead  = iRead;
             uint16_t xWrite = iWrite;
 
@@ -96,12 +153,12 @@ class myRingQueue
                 temp += (float) internal[xRead];
                 xRead++;
                 if (xRead == numElems) xRead = 0;
-                Serial.printf("xxx %f \n", temp);
+                //Serial.printf("xxx %f \n", temp);
             }
             
             temp /= (float) iCount;
             result = temp;
-            return true;    
+            RETURN(true);    
         }
 
     private:
