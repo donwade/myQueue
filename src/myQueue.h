@@ -8,7 +8,11 @@
 #ifndef __SIMPLEQ
 #define __SIMPLEQ
 
+// TIP lesson learned. Templates in H file? Forget to return value and it WILL crash
+
 //---------------------------------------------------------------------------
+#define DISABLED_IRQs 0
+
 
 #define USE_INLINE
 #ifdef USE_INLINE
@@ -21,27 +25,36 @@ extern portMUX_TYPE myMux;
 
 #define LINE Serial.printf("%s:%d\n", __FUNCTION__, __LINE__);delay(100);
 
-#define NO_IRQs 1
 
 
 //	TIP https://esp32.com/viewtopic.php?t=5644#:~:text=Re:%20How%20to%20know%20if%20inside%20interrupt%20?&text=Yes%2C%20there's%20a%20FreeRTOS%20function%20called%20xPortInIsrContext(),the%20calling%20CPU%20is%20inside%20an%20ISR.
 INLINE void LOCK()
 {
-    if(!NO_IRQs) xPortInIsrContext() ? portENTER_CRITICAL_ISR(&myMux): portENTER_CRITICAL(&myMux);
+    if(!DISABLED_IRQs)
+    {
+        xPortInIsrContext() ? portENTER_CRITICAL_ISR(&myMux): portENTER_CRITICAL(&myMux);
+    }
+    else
+    {
+        std::cerr << "LOCK" << std::endl;
+    }
 }
 
 INLINE void UNLOCK()
 {
-    if (!NO_IRQs) xPortInIsrContext() ? portEXIT_CRITICAL_ISR(&myMux) : portEXIT_CRITICAL(&myMux);
+    if (!DISABLED_IRQs) 
+    {
+        xPortInIsrContext() ? portEXIT_CRITICAL_ISR(&myMux) : portEXIT_CRITICAL(&myMux);
+    }
+    else
+    {
+        std::cerr << "UNLOCK" << std::endl;
+    }
 }
 
-#if NO_IRQs
-    #define RETURN return
-#else
-#define RETURN(...)     \
-    UNLOCK();           \       
-    return __VA_ARGS__; 
-#endif
+
+// NOTE : must use {} to ensure the return is executed !!!
+#define RETURN(...) {UNLOCK(); return __VA_ARGS__; }
 
 //---------------------------------------------------------------------------
 
@@ -69,7 +82,7 @@ class myRingQueue
             LOCK();
             if (iCount == numElems )
             {
-                 if (NO_IRQs) std::cerr << "Q-FULL write = " << write << " read = " << read << std::endl;
+                 if (DISABLED_IRQs) std::cerr << "Q-FULL write = " << write << " read = " << read << std::endl;
                  RETURN (false);   // cannot overstrike data waiting to be iRead.
             }
 
@@ -79,7 +92,7 @@ class myRingQueue
             // internal.at(99) = 333;  // test for bad index
              internal[iWrite] = val;
 
-            if (NO_IRQs) std::cerr << "addItem [" << iWrite << "] = " << val << std::endl;
+            if (DISABLED_IRQs) std::cerr << "addItem [" << iWrite << "] = " << val << std::endl;
  
             iWrite++;
             if (iWrite == numElems) iWrite = 0;
@@ -123,13 +136,13 @@ class myRingQueue
             LOCK();
             if (!iCount)
             {
-                if (NO_IRQs)  std::cerr << "remove ... nothing to read=write (" << read << ")" << std::endl;
+                if (DISABLED_IRQs)  std::cerr << "remove ... nothing to read=write (" << read << ")" << std::endl;
                 RETURN(false);
             }
 
             value = internal[iRead];
 
-            if (NO_IRQs) std::cerr << "removeItem [" << iRead << "] = " << value << std::endl;
+            if (DISABLED_IRQs) std::cerr << "removeItem [" << iRead << "] = " << value << std::endl;
      
             iRead  = (iRead + 1) % numElems;
             iCount--;

@@ -45,10 +45,12 @@ void setup(void)
 
 	float avg;
 	test.getAverage(avg);
-	Serial.printf("avg= %f\n", avg);
+	Serial.printf("avg found = %f for %d items \n", avg, test.numItemsInQ());
 	
 	Serial.println("start reading");
 
+	Serial.println ("removing 3 items");
+	
 	// remove just 3 items.
 	bPass = true;
 	for(j = 1; test.removeItem(i) && j< 3; j++) {};
