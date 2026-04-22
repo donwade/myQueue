@@ -1,0 +1,2 @@
+m5-stackS3 --debug --dns_name BLACK --verbose
+
