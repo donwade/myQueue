@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include "myQueue.h"
 
+// REF "google simple c++ template class inheritance"
 extern void writeJsonToSD(void);
 
 template <typename T>

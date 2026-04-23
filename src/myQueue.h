@@ -11,7 +11,7 @@
 // TIP lesson learned. Templates in H file? Forget to return value and it WILL crash
 
 //---------------------------------------------------------------------------
-#define DISABLED_IRQs 0
+#define DISABLED_IRQs 1
 
 
 #define USE_INLINE
@@ -36,7 +36,7 @@ INLINE void LOCK()
     }
     else
     {
-        std::cerr << "LOCK" << std::endl;
+        //std::cerr << "LOCK" << std::endl;
     }
 }
 
@@ -48,7 +48,7 @@ INLINE void UNLOCK()
     }
     else
     {
-        std::cerr << "UNLOCK" << std::endl;
+        //std::cerr << "UNLOCK" << std::endl;
     }
 }
 
@@ -76,7 +76,67 @@ class myRingQueue
         ~myRingQueue()
         {
         };
+
+        bool flightRecorder(T &val)  // always writes, old is overstruck
+        {
+            LOCK();
+            
+            //if (iCount == numElems )
+            //{
+            //     if (DISABLED_IRQs) std::cerr << "Q-FULL write = " << write << " read = " << read << std::endl;
+            //     RETURN (false);   // cannot overstrike data waiting to be iRead.
+            //}
+
+
+            // TIP the ".at" function in vectors. Pretest index, throw if bad
+            // if ok, carry on with the read or write operation as if [index] was used
+            // internal.at(99) = 333;  // test for bad index
+            
+            internal.at(iWrite) = val;
+
+            if (DISABLED_IRQs)
+            {
+                std::cerr << "addItem [ w=" << iWrite  << " ] = " << val << std::endl;
+            }
+
+            inc(iWrite);
+
+
+            if (++iCount > numElems) 
+            {
+                //writer has just overstruck reader.
+                //move reader by one to denote overstruck/never-read
+                inc(iRead);
+
+                if (DISABLED_IRQs)
+                {
+                    std::cerr << "\tread moves [r=" << iRead  << "] = " << internal[iRead]  << std::endl;
+                }
+                iCount--;   // freeze count
+            }
+
+            if (DISABLED_IRQs)
+            {
+                std::cerr << "iCount =" << iCount << std::endl;
+            }
+
+            if (DISABLED_IRQs)
+            {
+                std::cerr << " w=" << iWrite  << "  r="<< iRead << std::endl;
+                std::cerr << std::endl;
+            }
+ 
+            RETURN (true);
+        }; 
         
+
+        void flush(void)
+        {
+            LOCK;
+            iCount = iRead = iWrite = 0;
+            UNLOCK;
+        }
+
         bool addItem(T &val)
         {
             LOCK();
@@ -94,9 +154,7 @@ class myRingQueue
 
             if (DISABLED_IRQs) std::cerr << "addItem [" << iWrite << "] = " << val << std::endl;
  
-            iWrite++;
-            if (iWrite == numElems) iWrite = 0;
-
+            inc(iWrite);
             iCount++;
 
             RETURN (true);
@@ -143,8 +201,8 @@ class myRingQueue
             value = internal[iRead];
 
             if (DISABLED_IRQs) std::cerr << "removeItem [" << iRead << "] = " << value << std::endl;
-     
-            iRead  = (iRead + 1) % numElems;
+
+            inc(iRead);     
             iCount--;
             
             RETURN(true);
@@ -164,8 +222,7 @@ class myRingQueue
             while (xCount--)
             {
                 temp += (float) internal[xRead];
-                xRead++;
-                if (xRead == numElems) xRead = 0;
+                inc(xRead);
                 //Serial.printf("xxx %f \n", temp);
             }
             
@@ -175,6 +232,13 @@ class myRingQueue
         }
 
     private:
+
+        inline uint16_t inc(uint16_t &foo)
+        {
+            foo < (numElems-1) ? foo++ : foo = 0; 
+            return foo;
+        }
+
         uint16_t numElems; 
         uint16_t iWrite;
         uint16_t iRead;
