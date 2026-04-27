@@ -7,7 +7,7 @@
 #include "_viewController.h"
 
 #include <mySmartQ.h>
-
+#include <myRTC.h>
 
 #define QSIZE 5
 
@@ -15,8 +15,11 @@ void setup(void)
 {
     Serial.begin(921600);
     _setup_M5();
+    
     delay(3000);
     _setup_SD();
+    
+	setup_RTC();
 
     Serial.printf("hi don\n");
     delay(2000);
@@ -30,11 +33,11 @@ void setup(void)
 	int k;
 	
 	uint16_t roll = 0;
-	
+
 	for (k = 30; k < 50; k++)	// do 80 writes in flight mode
 	{
 		testQ.flightRecorder(k); 
-		Serial.printf("k = %d \n", k);
+		//Serial.printf("k = %d \n", k);
 	}
 
 	int peak;
@@ -58,8 +61,11 @@ void setup(void)
 	
 	assert(k == 70);
 	
-	assert(testQ.bIsFull() == 1);
+	assert(testQ.bIsFull());
 	Serial.printf("num items in Q = %d\n", testQ.numItemsInQ());
+
+	testQ.save2File();
+
 
 	float avg;
 	testQ.getAverage(avg);

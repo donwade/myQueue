@@ -11,7 +11,7 @@
 // TIP lesson learned. Templates in H file? Forget to return value and it WILL crash
 
 //---------------------------------------------------------------------------
-#define DISABLED_IRQs 1
+#define DISABLED_IRQs 0  // 0 = IRQ/callbacks allowed
 
 
 #define USE_INLINE
@@ -23,8 +23,9 @@
 
 extern portMUX_TYPE myMux;
 
+#ifndef LINE
 #define LINE Serial.printf("%s:%d\n", __FUNCTION__, __LINE__);delay(100);
-
+#endif
 
 
 //	TIP https://esp32.com/viewtopic.php?t=5644#:~:text=Re:%20How%20to%20know%20if%20inside%20interrupt%20?&text=Yes%2C%20there's%20a%20FreeRTOS%20function%20called%20xPortInIsrContext(),the%20calling%20CPU%20is%20inside%20an%20ISR.
@@ -231,18 +232,42 @@ class myRingQueue
             RETURN(true);    
         }
 
-    private:
+        bool saveState(void)
+        {
+            xWrite  = iWrite;
+            xRead   = iRead;
+            xCount  = iCount;
+            return true;
+        }
+
+        bool restoreState(void)
+        {
+            iWrite  = xWrite;
+            iRead   = xRead;
+            iCount  = xCount;
+            return true;    
+        }
+
+
+        private:
 
         inline uint16_t inc(uint16_t &foo)
         {
+            //tested and correct.
             foo < (numElems-1) ? foo++ : foo = 0; 
             return foo;
         }
+
 
         uint16_t numElems; 
         uint16_t iWrite;
         uint16_t iRead;
         uint16_t iCount;
+
+        // used for save and restore state.
+        uint16_t xWrite;
+        uint16_t xRead;
+        uint16_t xCount;
         std::vector <T>  internal;
 
 };
