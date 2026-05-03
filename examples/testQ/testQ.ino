@@ -98,5 +98,6 @@ void setup(void)
 
 void loop(void)
 {
-    while(true) delay(1000);
+    delay(1000);
+    loop_RTC();
 }
