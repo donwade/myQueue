@@ -8,11 +8,11 @@
 // REF "google simple c++ template class inheritance"
 extern void writeJsonToSD(void);
 
-template <typename T>
-class mySmartQ: public myRingQueue <T> 
+template <typename Q>
+class mySmartQ: public myRingQueue <Q> 
 {
     public:
-    mySmartQ(uint16_t numElems, char *qName): myRingQueue<T>(numElems) 
+    mySmartQ(uint16_t numElems, char *qName): myRingQueue<Q>(numElems) 
     {
         strncpy(cQname, qName, sizeof(cQname));
     };
@@ -53,7 +53,7 @@ class mySmartQ: public myRingQueue <T>
         this->saveState();
         while (!this->bIsEmpty())
         {
-            T item;
+            Q item;
             this->removeItem(item);
             Serial.println(item);
         }

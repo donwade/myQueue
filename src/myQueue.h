@@ -70,7 +70,7 @@ class myRingQueue
             std::cerr << "creating " << numElements << " of type " << __PRETTY_FUNCTION__ << std::endl;
             numElems = numElements;
             //internal = new T [numElements];  // ()=init to zero... neat
-            internal = std::vector<T> (numElements, 0);
+            std::vector <T> internal;// (numElements, 0);
 
     	};
 
@@ -78,10 +78,13 @@ class myRingQueue
         {
         };
 
-        bool flightRecorder(T &val)  // always writes, old is overstruck
+        bool flightRecorder(T input) // always writes, old is overstruck
         {
             LOCK();
+            T *val = new T (input);
             
+            
+
             //if (iCount == numElems )
             //{
             //     if (DISABLED_IRQs) std::cerr << "Q-FULL write = " << write << " read = " << read << std::endl;
@@ -93,7 +96,7 @@ class myRingQueue
             // if ok, carry on with the read or write operation as if [index] was used
             // internal.at(99) = 333;  // test for bad index
             
-            internal.at(iWrite) = val;
+            internal.at(iWrite) = *val;
 
             if (DISABLED_IRQs)
             {
